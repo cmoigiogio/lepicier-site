@@ -5,6 +5,10 @@ import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import { site } from "../data/site";
 import ogSource from "../assets/photos/devanture.jpg";
+// Polices préchargées : le logo et les titres s'affichent directement dans leur police, sans saut.
+import poppinsUrl from "@fontsource/poppins/files/poppins-latin-700-normal.woff2?url";
+import playfairUrl from "@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2?url";
+import interUrl from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 
 interface Props {
   /** Home screen: no footer, the page ends with the hero. */
@@ -18,7 +22,9 @@ const {
   description = "L’Épicier, speakeasy à Paris 3e : cocktails de création aux accents libanais, cachés derrière une épicerie. 24 rue Notre-Dame-de-Nazareth.",
 } = Astro.props;
 const fullTitle = title ? `${title} · L’Épicier` : "L’Épicier · Speakeasy à Paris 3e";
-const canonical = new URL(Astro.url.pathname, Astro.site);
+// build.format "file" : le chemin vaut "/index.html" ou "/carte.html" ; Vercel sert "/" et "/carte" (cleanUrls).
+const cleanPath = Astro.url.pathname.replace(/(\/index)?\.html$/, "") || "/";
+const canonical = new URL(cleanPath, Astro.site);
 const og = await getImage({ src: ogSource, width: 1200, height: 630, fit: "cover", format: "jpg" });
 // Preview deployments must not compete with the live site in search engines: index only when explicitly enabled.
 const indexable = import.meta.env.INDEXABLE === "1";
@@ -52,6 +58,9 @@ const jsonLd = {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
+    <link rel="preload" href={poppinsUrl} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={playfairUrl} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={interUrl} as="font" type="font/woff2" crossorigin />
     <link rel="canonical" href={canonical} />
     {!indexable && <meta name="robots" content="noindex, nofollow" />}
     <meta name="theme-color" content="#07080f" />
@@ -65,13 +74,23 @@ const jsonLd = {
     <meta property="og:image" content={new URL(og.src, Astro.site)} />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <script is:inline>
+      // Animations (anime.js) : le CSS cache les blocs seulement si le JS tourne ; repli à 3 s si le script ne charge pas.
+      document.documentElement.classList.add("js");
+      setTimeout(() => { if (!window.__smooth) document.documentElement.classList.remove("js"); }, 3000);
+    </script>
   </head>
   <body class="grain min-h-dvh">
     <a href="#contenu" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:rounded focus:bg-amber focus:px-4 focus:py-2 focus:text-night">Aller au contenu</a>
+    {!bare && <div class="scroll-progress" data-progress aria-hidden="true"></div>}
     <Header />
     <main id="contenu">
       <slot />
     </main>
     {!bare && <Footer />}
+    <script>
+      import { initSmooth } from "../scripts/smooth.js";
+      initSmooth();
+    </script>
   </body>
 </html>

@@ -1,6 +1,6 @@
 ---
 /** The original wordmark (Poppins Bold, amber), rebuilt as live text: sharp at any size. */
-interface Props { class?: string }
-const { class: cls = "" } = Astro.props;
+interface Props { class?: string; [key: `data-${string}`]: unknown }
+const { class: cls = "", ...rest } = Astro.props;
 ---
-<span class:list={["font-logo font-bold uppercase leading-none tracking-[0.02em] text-amber", cls]}>L’Épicier</span>
+<span class:list={["font-logo font-bold uppercase leading-none tracking-[0.02em] text-amber", cls]} {...rest}>L’Épicier</span>

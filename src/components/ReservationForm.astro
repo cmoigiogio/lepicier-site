@@ -1,0 +1,168 @@
+---
+// Demande de réservation : envoyée au bar par e-mail via le Worker « bluechip-formulaires » (formulaires.bc-technologies.eu).
+// Les jours et heures proposés viennent des horaires du site (src/data/site.ts) : une seule source à mettre à jour.
+import { site, reservationEndpoint } from "../data/site";
+const hours = site.hours.map((h) => ({ dow: [...h.dow], open: h.open, close: h.close }));
+const field = "mt-2 block w-full rounded-xl border border-line bg-night/60 px-4 py-3 text-base text-cream placeholder:text-mute transition-colors duration-200 hover:border-sand/40 focus:border-amber focus:outline-none aria-[invalid=true]:border-lantern";
+const label = "block text-sm text-sand";
+---
+<div class="rounded-2xl border border-line bg-panel/60 p-7 sm:p-9" data-resa-box>
+  <form action={reservationEndpoint} method="post" novalidate data-resa data-hours={JSON.stringify(hours)}>
+    <h2 class="font-display text-3xl sm:text-4xl" tabindex="-1" data-resa-title>Réserver une table</h2>
+    <p class="mt-3 text-sand">À partir de 5 personnes, du mardi au samedi.</p>
+
+    <div class="mt-8 grid gap-5 sm:grid-cols-2">
+      <label class={label}>Date
+        <input class={field} type="date" name="date" required aria-describedby="resa-date-hint" data-date />
+        <span id="resa-date-hint" class="mt-1.5 block text-xs text-mute" data-date-hint>Ouvert du mardi au samedi.</span>
+      </label>
+      <label class={label}>Heure d’arrivée
+        <select class={field} name="heure" required disabled data-time>
+          <option value="">Choisissez d’abord une date</option>
+        </select>
+      </label>
+      <label class={label}>Nombre de personnes
+        <input class={field} type="number" name="personnes" required min="5" max="300" step="1" inputmode="numeric" placeholder="5 minimum" aria-describedby="resa-guests-hint" />
+        <span id="resa-guests-hint" class="mt-1.5 block text-xs text-mute">Réservation à partir de 5 personnes.</span>
+      </label>
+      <label class={label}>Nom
+        <input class={field} name="nom" required maxlength="100" autocomplete="name" />
+      </label>
+      <label class={label}>Téléphone
+        <input class={field} type="tel" name="telephone" required maxlength="30" autocomplete="tel" inputmode="tel" placeholder="06 12 34 56 78" />
+      </label>
+      <label class={label}>E-mail <span class="text-mute">(facultatif)</span>
+        <input class={field} type="email" name="email" maxlength="200" autocomplete="email" inputmode="email" />
+      </label>
+      <label class={`${label} sm:col-span-2`}>Message <span class="text-mute">(facultatif)</span>
+        <textarea class={`${field} min-h-28 resize-y`} name="message" maxlength="2000" rows="3" placeholder="Une occasion à fêter, une demande particulière…"></textarea>
+      </label>
+    </div>
+    <div class="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true">
+      <label>Site web <input name="website" tabindex="-1" autocomplete="off" /></label>
+    </div>
+
+    <p class="mt-5 min-h-6 text-sm text-lantern" role="alert" data-resa-error></p>
+    <button type="submit" class="btn-primary mt-2 w-full sm:w-auto disabled:cursor-wait disabled:opacity-60">Envoyer la demande de réservation</button>
+    <p class="mt-4 text-sm text-sand">La demande part directement au bar. Votre table est réservée quand le bar vous l’a confirmée, par téléphone ou par e-mail.</p>
+    <p class="mt-2 text-xs text-mute">Vos coordonnées servent uniquement à traiter votre réservation.</p>
+  </form>
+
+  <div hidden data-resa-done>
+    <h2 class="font-display text-3xl sm:text-4xl" tabindex="-1" data-done-title>Demande envoyée</h2>
+    <p class="mt-4 text-lg text-cream" data-done-summary></p>
+    <p class="mt-3 text-sand">Votre table est réservée quand le bar vous l’a confirmée, par téléphone ou par e-mail.</p>
+    <button type="button" class="btn-ghost mt-8" data-resa-again>Faire une autre demande</button>
+  </div>
+</div>
+
+<script>
+  import { site } from "../data/site";
+  type Slot = { dow: number[]; open: string; close: string };
+  const form = document.querySelector<HTMLFormElement>("[data-resa]");
+  const box = document.querySelector<HTMLElement>("[data-resa-box]");
+  if (form && box) {
+    const hours = JSON.parse(form.dataset.hours ?? "[]") as Slot[];
+    const date = form.querySelector<HTMLInputElement>("[data-date]")!;
+    const hint = form.querySelector<HTMLElement>("[data-date-hint]")!;
+    const time = form.querySelector<HTMLSelectElement>("[data-time]")!;
+    const error = form.querySelector<HTMLElement>("[data-resa-error]")!;
+    const button = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    const done = box.querySelector<HTMLElement>("[data-resa-done]")!;
+    const hintText = hint.textContent ?? "";
+
+    // Bornes : aujourd'hui (heure de Paris) jusqu'à un an.
+    const iso = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+    date.min = iso(new Date());
+    date.max = iso(new Date(Date.now() + 365 * 864e5));
+
+    const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+    const fmt = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    const dayOf = (v: string) => new Date(`${v}T12:00:00Z`).getUTCDay();
+    const slotsFor = (v: string) => {
+      const h = hours.find((x) => x.dow.includes(dayOf(v)));
+      if (!h) return null;
+      const start = toMin(h.open);
+      let end = toMin(h.close);
+      if (end <= start) end += 24 * 60; // fermeture après minuit
+      const out: string[] = [];
+      for (let m = start; m < end; m += 30) out.push(fmt(m));
+      return out;
+    };
+    const setInvalid = (el: HTMLElement, bad: boolean) => el.setAttribute("aria-invalid", bad ? "true" : "false");
+
+    date.addEventListener("change", () => {
+      const v = date.value;
+      const slots = v ? slotsFor(v) : null;
+      const keep = time.value;
+      time.replaceChildren();
+      if (!v) {
+        time.append(new Option("Choisissez d’abord une date", ""));
+        time.disabled = true;
+        hint.textContent = hintText; hint.classList.remove("text-lantern"); setInvalid(date, false);
+        return;
+      }
+      if (!slots) {
+        time.append(new Option("Fermé ce jour-là", ""));
+        time.disabled = true;
+        hint.textContent = "Le bar est fermé ce jour-là : choisissez un jour du mardi au samedi.";
+        hint.classList.add("text-lantern"); setInvalid(date, true);
+        return;
+      }
+      hint.textContent = hintText; hint.classList.remove("text-lantern"); setInvalid(date, false);
+      time.append(new Option("Choisir une heure", ""));
+      for (const s of slots) time.append(new Option(s, s, false, s === keep));
+      time.disabled = false;
+    });
+
+    const pretty = (v: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${v}T12:00:00Z`));
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      error.textContent = "";
+      const fields = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input[name]:not([name=website]), select, textarea")];
+      fields.forEach((f) => setInvalid(f, false));
+      const bad = fields.filter((f) => !f.checkValidity());
+      if (date.value && !slotsFor(date.value)) bad.unshift(date);
+      if (bad.length) {
+        bad.forEach((f) => setInvalid(f, true));
+        error.textContent = date.value && !slotsFor(date.value)
+          ? "Le bar est fermé ce jour-là : choisissez un jour du mardi au samedi."
+          : "Vérifiez les champs entourés en rouge : date, heure, nombre de personnes (5 minimum), nom et téléphone.";
+        bad[0].focus();
+        return;
+      }
+      button.disabled = true;
+      button.textContent = "Envoi en cours…";
+      try {
+        const res = await fetch(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
+        const data = await res.json().catch(() => ({ ok: false, code: "error" }));
+        if (!data.ok) throw new Error(data.code);
+        const f = new FormData(form);
+        done.querySelector("[data-done-summary]")!.textContent =
+          `Le bar a bien reçu votre demande pour le ${pretty(String(f.get("date")))} à ${f.get("heure")}, ${f.get("personnes")} personnes.`;
+        form.hidden = true;
+        done.hidden = false;
+        done.querySelector<HTMLElement>("[data-done-title]")!.focus();
+      } catch (err) {
+        const code = err instanceof Error ? err.message : "";
+        error.textContent = code === "invalid"
+          ? "Vérifiez la date, l’heure, le nombre de personnes (5 minimum) et le téléphone."
+          : code === "rate"
+            ? "Trop d’envois d’un coup. Réessayez dans une minute."
+            : `L’envoi n’a pas fonctionné. Réessayez, ou écrivez au bar : ${site.email}`;
+      } finally {
+        button.disabled = false;
+        button.textContent = "Envoyer la demande de réservation";
+      }
+    });
+
+    box.querySelector("[data-resa-again]")?.addEventListener("click", () => {
+      form.reset();
+      date.dispatchEvent(new Event("change"));
+      done.hidden = true;
+      form.hidden = false;
+      form.querySelector<HTMLElement>("[data-resa-title]")!.focus();
+    });
+  }
+</script>

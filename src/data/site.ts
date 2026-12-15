@@ -18,4 +18,9 @@ export const site = {
 
 export const mapsQuery = encodeURIComponent(`${site.address.street}, ${site.address.postalCode} ${site.address.city}`);
 export const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${mapsQuery}`;
-export const reservationHref = `mailto:${site.email}?subject=${encodeURIComponent(site.reservationSubject)}`;
+/** Boutons « Réserver » : formulaire de demande de réservation (page Infos pratiques). */
+export const reservationHref = "/infos-pratiques#reserver";
+/** E-mail du bar (privatisations, autres demandes). */
+export const mailHref = `mailto:${site.email}?subject=${encodeURIComponent(site.reservationSubject)}`;
+/** Le formulaire envoie au Worker « bluechip-formulaires », qui transmet la demande au bar par e-mail. */
+export const reservationEndpoint = "https://formulaires.bc-technologies.eu/lepicier";

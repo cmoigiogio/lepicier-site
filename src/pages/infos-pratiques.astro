@@ -2,11 +2,12 @@
 import { Picture } from "astro:assets";
 import Layout from "../layouts/Layout.astro";
 import MapEmbed from "../components/MapEmbed.astro";
+import ReservationForm from "../components/ReservationForm.astro";
 import Social from "../components/Social.astro";
 import { photos } from "../data/gallery";
-import { site, reservationHref, directionsUrl } from "../data/site";
+import { site, mailHref, directionsUrl } from "../data/site";
 ---
-<Layout title="Infos pratiques" description="Adresse, horaires, réservation et privatisation de L’Épicier, 24 rue Notre-Dame-de-Nazareth, Paris 3e.">
+<Layout title="Infos pratiques" description="Adresse, horaires, réservation en ligne et privatisation de L’Épicier, 24 rue Notre-Dame-de-Nazareth, Paris 3e.">
   <section class="pt-36 pb-16">
     <div data-reveal-group class="mx-auto max-w-7xl px-5 lg:px-8">
       <p class="eyebrow" data-reveal>Infos pratiques</p>
@@ -24,8 +25,8 @@ import { site, reservationHref, directionsUrl } from "../data/site";
 
       <article data-reveal class="rounded-2xl border border-line bg-panel/60 p-8">
         <p class="eyebrow">Contact & réservation</p>
-        <a href={reservationHref} class="hit mt-5 block font-display text-2xl break-all text-cream hover:text-amber">{site.email}</a>
-        <p class="mt-3 text-sm text-sand">Réservations et demandes de privatisation par e-mail.</p>
+        <a href="#reserver" class="hit mt-5 block font-display text-2xl text-cream hover:text-amber">Réserver une table</a>
+        <p class="mt-3 text-sm text-sand">Privatisation et autres demandes par e-mail : <a href={mailHref} class="break-all text-cream underline decoration-amber/50 underline-offset-4 hover:text-amber">{site.email}</a></p>
         <Social class="mt-6" size="lg" />
       </article>
 
@@ -33,9 +34,13 @@ import { site, reservationHref, directionsUrl } from "../data/site";
         <Picture src={photos.devanture.src} alt={photos.devanture.alt} widths={[400, 700]} sizes="(min-width: 1024px) 33vw, 100vw" class="h-full max-h-80 w-full object-cover lg:max-h-none" />
       </article>
 
-      <div data-reveal class="min-h-96 lg:col-span-3">
-        <MapEmbed />
-      </div>
+    </div>
+  </section>
+
+  <section id="reserver" class="scroll-mt-24 pb-24">
+    <div data-reveal-group class="mx-auto grid max-w-7xl gap-6 px-5 lg:grid-cols-[1.15fr_0.85fr] lg:px-8">
+      <div data-reveal><ReservationForm /></div>
+      <div data-reveal class="min-h-96"><MapEmbed /></div>
     </div>
   </section>
 </Layout>
